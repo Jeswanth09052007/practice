@@ -1,0 +1,13 @@
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, NotFoundException, Param, Patch, Post } from '@nestjs/common';
+import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { DataStore } from '../../store/data.store';
+import { Roles } from '../../common/roles.decorator';
+import { ApiRoleHeader } from '../../common/swagger-role-header';
+import { CreateCourseModuleDto, UpdateCourseModuleDto } from './dto';
+@ApiTags('Course Modules') @Controller() @ApiRoleHeader()
+export class CourseModulesController { constructor(private readonly db:DataStore){}
+ @Get('courses/:courseId/modules') @Roles('superuser','admin','instructor','provider','learner') @ApiOperation({summary:'List modules for a course'}) list(@Param('courseId') courseId:string){return {success:true,data:this.db.courseModules.filter((m:any)=>m.courseId===courseId).sort((a:any,b:any)=>(a.order||0)-(b.order||0))};}
+ @Post('courses/:courseId/modules') @Roles('superuser','admin','provider') @ApiOperation({summary:'Create course module'}) @ApiBody({type:CreateCourseModuleDto}) create(@Param('courseId') courseId:string,@Body() b:CreateCourseModuleDto){ if(!this.db.ensureCourseExists(courseId)) throw new NotFoundException('Course not found.'); if(this.db.courseModules.some((m:any)=>m.courseId===courseId && String(m.title).trim().toLowerCase()===b.title.trim().toLowerCase())) throw new ConflictException('Module title already exists for this course.'); const row={id:this.db.id('m'),courseId,...b,title:b.title.trim(),createdAt:new Date().toISOString()}; this.db.courseModules.push(row); return {success:true,data:row};}
+ @Patch('course-modules/:id') @Roles('superuser','admin','provider') @ApiOperation({summary:'Update course module'}) @ApiBody({type:UpdateCourseModuleDto}) update(@Param('id') id:string,@Body() b:UpdateCourseModuleDto){const row=this.db.courseModules.find((m:any)=>m.id===id); if(!row) throw new NotFoundException('Module not found.'); if(b.title && this.db.courseModules.some((m:any)=>m.id!==id && m.courseId===row.courseId && String(m.title).trim().toLowerCase()===b.title!.trim().toLowerCase())) throw new ConflictException('Module title already exists for this course.'); Object.assign(row,b); return {success:true,data:row};}
+ @Delete('course-modules/:id') @Roles('superuser','admin','provider') @ApiOperation({summary:'Delete course module'}) remove(@Param('id') id:string){const i=this.db.courseModules.findIndex((m:any)=>m.id===id); if(i===-1) throw new NotFoundException('Module not found.'); this.db.courseModules.splice(i,1); return {success:true,data:{id}};}
+}
